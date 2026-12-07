@@ -1,8 +1,8 @@
-skip: ["circa", "e"]
+skip: ["circa", "e", "alle"]
 
 articles: ["il", "lo", "la", "i", "gli", "le", "l'", "un", "uno", "una"]
 
-sentence_splitter_group : 1
+sentence_splitter_group: 1
 
 year:
     - anni
@@ -16,8 +16,10 @@ hour:
     - ore
 minute:
     - minuti
+    - m
 second:
     - secondi
+    - sec
 
 ago:
     - fa
@@ -29,4 +31,5 @@ relative-type:
         - altro ieri
 
 simplifications:
-    - (\d+[.,]?\d*)\s+ora: \1 ore 
+    - (\d+[.,]?\d*)\s+ora: \1 ore
+    - \bun[' ]ora\b: 1 ore
