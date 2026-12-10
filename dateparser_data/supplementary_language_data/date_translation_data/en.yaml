@@ -81,6 +81,17 @@ in:
     - from now
     - after
 
+# Known as plain words, kept as-is, so that a vague quantifier like "over a
+# week ago" is recognized as English and reaches the freshness parser, which
+# reads "over"/"more than" itself (see _VAGUE_QUALIFIER in
+# freshness_date_parser.py).
+over:
+    - over
+more:
+    - more
+than:
+    - than
+
 relative-type:
     2 day ago:
         - day before yesterday
