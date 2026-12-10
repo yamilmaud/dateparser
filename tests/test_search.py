@@ -932,11 +932,12 @@ class TestTranslateSearch(BaseTestCase):
             result,
             [
                 ("March 3", datetime.datetime(today.year, 3, 3, 0, 0)),
-                ("2001, April", datetime.datetime(2001, 4, 3, 0, 0)),
-                ("9 2001", datetime.datetime(2001, 9, 3, 0, 0)),
+                ("2001", datetime.datetime(2001, 3, 3, 0, 0)),
+                ("April 9 2001", datetime.datetime(2001, 4, 9, 0, 0)),
                 ("May 10", datetime.datetime(2001, 5, 10, 0, 0)),
-                ("June, 14", datetime.datetime(2001, 6, 14, 0, 0)),
-                ("2002, July", datetime.datetime(2002, 7, 14, 0, 0)),
+                ("June", datetime.datetime(2001, 6, 10, 0, 0)),
+                ("14 2002", datetime.datetime(2002, 6, 14, 0, 0)),
+                ("July 2", datetime.datetime(2002, 7, 2, 0, 0)),
             ],
         )
 
@@ -949,11 +950,34 @@ class TestTranslateSearch(BaseTestCase):
             result,
             [
                 ("March 3", datetime.datetime(2000, 3, 3, 0, 0)),
-                ("2001, April", datetime.datetime(2001, 4, 1, 0, 0)),
-                ("9 2001", datetime.datetime(2001, 9, 1, 0, 0)),
+                ("2001", datetime.datetime(2001, 1, 1, 0, 0)),
+                ("April 9 2001", datetime.datetime(2001, 4, 9, 0, 0)),
                 ("May 10", datetime.datetime(2000, 5, 10, 0, 0)),
-                ("June, 14", datetime.datetime(2000, 6, 14, 0, 0)),
-                ("2002, July", datetime.datetime(2002, 7, 1, 0, 0)),
+                ("June", datetime.datetime(2000, 6, 1, 0, 0)),
+                ("14 2002", datetime.datetime(2002, 1, 14, 0, 0)),
+                ("July 2", datetime.datetime(2000, 7, 2, 0, 0)),
+            ],
+        )
+
+    def test_full_dates_not_broken_up_by_a_word_before_them(self) -> None:
+        """A word before a list of full dates, e.g. "Opening day" before a
+        list of day-month-year dates, must not make a split that breaks
+        those dates into single words, e.g. a lone month name or year, win
+        over the split that leaves them whole, merely for leaving fewer of
+        its own words unparsed.
+
+        https://github.com/scrapinghub/dateparser/issues/1637
+        """
+        settings = {"RELATIVE_BASE": datetime.datetime(2020, 6, 15, 12)}
+        text = "Opening day, 5 May 2020, 6 June 2021, 7 July 2022"
+
+        result = search_dates(text, languages=["en"], settings=settings)
+        self.assertEqual(
+            result,
+            [
+                ("5 May 2020", datetime.datetime(2020, 5, 5, 0, 0)),
+                ("6 June 2021", datetime.datetime(2021, 6, 6, 0, 0)),
+                ("7 July 2022", datetime.datetime(2022, 7, 7, 0, 0)),
             ],
         )
 

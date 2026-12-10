@@ -314,23 +314,41 @@ class _ExactLanguageSearch:
         self,
         possible_parsed_splits: Sequence[list[tuple[DateData, bool]]],
         possible_substrings_splits: Sequence[list[str]],
+        possible_word_counts: Sequence[list[int]],
+        total_words: int,
     ) -> tuple[list[tuple[DateData, bool]], list[str]]:
+        """*possible_word_counts[i][j]* is how many words of the original
+        text the j-th substring of split i spans, and *total_words* is how
+        many words the chunk these splits were made from has.
+
+        A splitter that cuts through a date can still line up a short word of
+        it, e.g. a bare day of the month, with something that parses on its
+        own, so a split is not judged by how many of its own substrings
+        parsed, which a splitter that leaves more of them out of them would
+        only make look better, but by how many of the chunk's words ended up
+        inside a substring that parsed: dropping one, e.g. the day of the
+        month a splitter cut away from a date, is not hidden from the count
+        by its being matched with a different word instead, e.g. the day of
+        a date that follows.
+        """
         rating: list[list[float]] = []
         for i in range(len(possible_parsed_splits)):
             num_substrings = len(possible_substrings_splits[i])
             num_substrings_without_digits = 0
-            not_parsed = 0
+            words_score = 0
             for j, item in enumerate(possible_parsed_splits[i]):
-                if item[0]["date_obj"] is None:
-                    not_parsed += 1
+                if item[0]["date_obj"] is not None:
+                    words_score += possible_word_counts[i][j]
                 if not any(char.isdigit() for char in possible_substrings_splits[i][j]):
                     num_substrings_without_digits += 1
             rating.append(
                 [
                     num_substrings,
-                    0
-                    if not_parsed == 0
-                    else (float(not_parsed) / float(num_substrings)),
+                    # A split with no substrings at all, e.g. one whose every
+                    # word was too short to parse on its own, is not a split
+                    # that fell short of covering the chunk: it never tried
+                    # to, so it is not rated against one that did and failed.
+                    0 if num_substrings == 0 else 1 - (words_score / total_words),
                     0
                     if num_substrings_without_digits == 0
                     else (float(num_substrings_without_digits) / float(num_substrings)),
@@ -843,10 +861,12 @@ class _ExactLanguageSearch:
             possible_parsed: list[list[tuple[DateData, bool]]] = []
             possible_substrings: list[list[str]] = []
             possible_parts: list[list[tuple[str, str]]] = []
+            possible_word_counts: list[list[int]] = []
             for split_translated, split_original in possible_splits:
                 current_parsed: list[tuple[DateData, bool]] = []
                 current_substrings: list[str] = []
                 current_parts: list[tuple[str, str]] = []
+                current_word_counts: list[int] = []
                 current_base = relative_base
                 for j, jtem in enumerate(split_translated):
                     if len(jtem) <= 2:
@@ -860,11 +880,16 @@ class _ExactLanguageSearch:
                     )
                     current_substrings.append(_clean_substring(split_original[j], skip))
                     current_parts.append((jtem, split_original[j]))
+                    current_word_counts.append(len(split_original[j].split()))
                 possible_parsed.append(current_parsed)
                 possible_substrings.append(current_substrings)
                 possible_parts.append(current_parts)
+                possible_word_counts.append(current_word_counts)
             parsed_best, substrings_best = self.choose_best_split(
-                possible_parsed, possible_substrings
+                possible_parsed,
+                possible_substrings,
+                possible_word_counts,
+                len(original[i].split()),
             )
             best_index = next(
                 index
