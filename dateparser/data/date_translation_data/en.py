@@ -1271,6 +1271,15 @@ info = {
         "from now",
         "after"
     ],
+    "over": [
+        "over"
+    ],
+    "more": [
+        "more"
+    ],
+    "than": [
+        "than"
+    ],
     "simplifications": [
         {
             "(\\d++[.,]?\\d*+)\\s*mons?\\b": "\\1 month"

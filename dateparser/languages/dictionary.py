@@ -58,6 +58,9 @@ KNOWN_WORD_TOKENS = [
     "afternoon",
     "evening",
     "night",
+    "over",
+    "more",
+    "than",
 ]
 
 PARENTHESES_PATTERN = re.compile(r"[\(\)]")

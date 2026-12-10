@@ -1,4 +1,5 @@
 import contextlib
+import math
 from dataclasses import dataclass, fields
 from datetime import UTC, datetime, time, tzinfo
 from typing import TYPE_CHECKING, Any
@@ -33,6 +34,15 @@ _GLUED_QUANTITY = re.compile(rf"\d\s*(?:{_UNITS})\b", re.I)
 # "the 1st of last month" translates to " 1 1 month ago".
 _DAY_OF_MONTH = re.compile(r"^\s*(\d{1,2})\s+(?=(?:in\s+)?\d+\s+month\b)")
 
+# A vague quantifier right before a quantity, e.g. "over a week ago", states a
+# period rather than an exact one. There is no single correct reading, so we
+# follow a fixed convention: the stated period becomes a lower bound and the
+# result is always strictly between it and double it (for "day"/"week"/
+# "fortnight", expressed in days so it lands on a whole day).
+_VAGUE_QUALIFIER = re.compile(r"\b(?:over|more\s+than)\s*$", re.I)
+_VAGUE_QUALIFIER_FACTOR = 1.5
+_DAYS_PER_UNIT = {"days": 1, "weeks": 7, "fortnights": 14}
+
 
 @dataclass(frozen=True)
 class RelativeDelta:
@@ -66,7 +76,7 @@ class FreshnessDateDataParser:
     """Parses date string like "1 year, 2 months ago" and "3 hours, 50 minutes ago"."""
 
     def _are_all_words_units(self, date_string: str) -> bool:
-        skip = [_UNITS, r"ago|in|\d+", r":|[ap]m"]
+        skip = [_UNITS, r"ago|in|\d+", r":|[ap]m", r"over|more|than"]
 
         if _GLUED_QUANTITY.search(PATTERN.sub("", date_string)):
             return False
@@ -281,21 +291,38 @@ class FreshnessDateDataParser:
         )
         return date, period, parts, delta
 
+    def _resolve_vague_quantity(self, key: str, value: float) -> tuple[str, float]:
+        """Turns a vague "over"/"more than" quantity into a concrete one that
+        is always strictly greater than the stated period and less than
+        double it, per the module-level convention documented above
+        ``_VAGUE_QUALIFIER``.
+        """
+        days_per_unit = _DAYS_PER_UNIT.get(key)
+        if days_per_unit is None:
+            return key, math.floor(value * _VAGUE_QUALIFIER_FACTOR)
+        total_days = value * days_per_unit
+        return "days", math.floor(total_days * _VAGUE_QUALIFIER_FACTOR)
+
     def get_kwargs(
         self, date_string: str
     ) -> tuple[dict[str, float], dict[str, bool]] | dict[str, float]:
-        m = PATTERN.findall(date_string)
-        if not m:
-            return {}
-
         kwargs: dict[str, float] = {}
         explicit_signs: dict[str, bool] = {}
 
-        for num, unit in m:
+        for m in PATTERN.finditer(date_string):
+            num, unit = m.group(1), m.group(2)
             has_explicit_sign = num.startswith(("+", "-"))
             key = "centuries" if unit.lower() == "century" else unit.lower() + "s"
+            value = float(num.replace(",", ".").replace(" ", ""))
+
+            if _VAGUE_QUALIFIER.search(date_string[: m.start()]):
+                key, value = self._resolve_vague_quantity(key, value)
+
             explicit_signs[key] = has_explicit_sign
-            kwargs[key] = float(num.replace(",", ".").replace(" ", ""))
+            kwargs[key] = value
+
+        if not kwargs:
+            return {}
 
         return kwargs, explicit_signs
 

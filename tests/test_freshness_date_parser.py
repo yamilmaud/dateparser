@@ -140,6 +140,21 @@ class TestFreshnessDateDataParser(BaseTestCase):
                 period="day",
             ),
             param("just now", ago={"seconds": 0}, period="day"),
+            # "over"/"more than" are vague: there is no single correct reading
+            # for "over a week ago", so it follows a fixed convention instead
+            # (see ``_VAGUE_QUALIFIER`` in freshness_date_parser.py): the
+            # result is always strictly between the stated period and double
+            # it, expressed in days for day-based units.
+            param("over a week ago", ago={"days": 10}, period="day"),
+            param("over 2 weeks ago", ago={"days": 21}, period="day"),
+            param("more than 2 weeks ago", ago={"days": 21}, period="day"),
+            param("over 3 days ago", ago={"days": 4}, period="day"),
+            param("more than 1 fortnight ago", ago={"days": 21}, period="day"),
+            param("over 2 months ago", ago={"months": 3}, period="month"),
+            param("more than 2 hours ago", ago={"hours": 3}, period="day"),
+            # Degenerate case: with no finer unit than a whole day available,
+            # "over 1 day" cannot be distinguished from "1 day".
+            param("over 1 day ago", ago={"days": 1}, period="day"),
             # now - offset with explicit spaced '-' operator
             param("now - 1hour", ago={"hours": 1}, period="day"),
             param("now - 2 hours", ago={"hours": 2}, period="day"),
